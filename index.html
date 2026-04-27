@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Meu Casamento | Planejador Cloud</title>
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-auth-compat.js"></script>
+    <!-- Bibliotecas de PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --bg-gradient: linear-gradient(145deg, #fff5f8 0%, #fef9fc 100%);
+            --card-bg: #ffffff;
+            --text-primary: #1e1e2f;
+            --text-secondary: #5a5a6e;
+            --border-light: #f0eef2;
+            --shadow-sm: 0 8px 20px rgba(0,0,0,0.03);
+            --shadow-md: 0 12px 30px rgba(0,0,0,0.08);
+            --primary: #ff7eb9;
+            --primary-dark: #e864a4;
+            --secondary: #6c5ce7;
+            --secondary-dark: #5a4ad1;
+            --success: #2ecc71;
+            --success-light: #d5f5e3;
+            --danger: #e74c3c;
+            --gray-100: #f8f9fa;
+            --gray-200: #f1f2f6;
+            --gray-300: #e2e6ea;
+            --radius-card: 24px;
+            --radius-element: 16px;
+            --transition: all 0.25s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+        }
+        [data-theme="dark"] {
+            --bg-gradient: linear-gradient(145deg, #1a1a2e 0%, #16213e 100%);
+            --card-bg: #1e1e2e;
+            --text-primary: #eaeef2;
+            --text-secondary: #a0a0b5;
+            --border-light: #2c2c3a;
+            --gray-100: #2a2a35;
+            --gray-200: #252531;
+            --gray-300: #30303e;
+            --shadow-sm: 0 8px 20px rgba(0,0,0,0.2);
+            --shadow-md: 0 12px 30px rgba(0,0,0,0.3);
+        }
+        body {
+            font-family: 'Inter', system-ui, sans-serif;
+            background: var(--bg-gradient);
+            color: var(--text-primary);
+            padding: 24px 16px;
+            min-height: 100vh;
+        }
+        .container { max-width: 780px; margin: 0 auto; }
+
+        /* Tela de login */
+        .login-screen {
+            max-width: 450px;
+            margin: 60px auto;
+            background: var(--card-bg);
+            border-radius: var(--radius-card);
+            box-shadow: var(--shadow-md);
+            border: 1px solid var(--border-light);
+            overflow: hidden;
+        }
+        .tabs {
+            display: flex;
+            background: var(--gray-200);
+            border-bottom: 1px solid var(--border-light);
+        }
+        .tab-btn {
+            flex: 1;
+            padding: 16px;
+            background: transparent;
+            border: none;
+            font-weight: 700;
+            cursor: pointer;
+            color: var(--text-secondary);
+            transition: var(--transition);
+            font-size: 1rem;
+        }
+        .tab-btn.active {
+            background: var(--card-bg);
+            color: var(--primary);
+            border-bottom: 2px solid var(--primary);
+        }
+        .tab-pane {
+            padding: 32px 24px;
+            display: none;
+        }
+        .tab-pane.active {
+            display: block;
+        }
+        .input-group {
+            margin-bottom: 20px;
+            text-align: left;
+        }
+        .input-group label {
+            display: block;
+            font-size: 0.75rem;
+            font-weight: 700;
+            margin-bottom: 6px;
+            color: var(--text-secondary);
+        }
+        .input-group input {
+            width: 100%;
+            padding: 12px;
+            background: var(--gray-100);
+            border: 1px solid var(--gray-300);
+            border-radius: var(--radius-element);
+            color: var(--text-primary);
+            font-size: 1rem;
+        }
+        .login-btn, .register-btn {
+            width: 100%;
+            padding: 12px;
+            background: var(--primary);
+            border: none;
+            border-radius: 40px;
+            color: white;
+            font-weight: 700;
+            cursor: pointer;
+            transition: var(--transition);
+            font-size: 1rem;
+            margin-top: 8px;
+        }
+        .login-btn:hover, .register-btn:hover {
+            background: var(--primary-dark);
+            transform: translateY(-2px);
+        }
+        .error-msg {
+            color: var(--danger);
+            margin-top: 12px;
+            font-size: 0.85rem;
+            text-align: center;
+        }
+        .success-msg {
+            color: var(--success);
+            margin-top: 12px;
+            font-size: 0.85rem;
+            text-align: center;
+        }
+
+        /* App content */
+        .app-content { display: none; }
+        .app-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 28px; flex-wrap: wrap; gap: 12px; }
+        .logo { font-weight: 700; font-size: 1.3rem; background: linear-gradient(135deg, var(--primary), var(--secondary)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .header-actions { display: flex; gap: 12px; }
+        .theme-toggle, .logout-btn { background: var(--card-bg); border: 1px solid var(--border-light); border-radius: 60px; padding: 8px 16px; cursor: pointer; font-weight: 500; }
+        .dashboard { background: linear-gradient(135deg, var(--primary), var(--primary-dark)); border-radius: var(--radius-card); padding: 28px 24px; color: white; margin-bottom: 28px; }
+        .countdown { font-size: 3.6rem; font-weight: 800; margin: 8px 0; }
+        .progress-container { background: rgba(255,255,255,0.25); border-radius: 60px; height: 12px; margin: 20px 0; }
+        .progress-bar { background: white; height: 100%; width: 0%; border-radius: 60px; transition: width 0.6s ease; }
+        .dashboard-stats { display: flex; justify-content: space-between; font-size: 0.9rem; flex-wrap: wrap; gap: 12px; }
+        .card { background: var(--card-bg); border-radius: var(--radius-card); padding: 24px; margin-bottom: 24px; box-shadow: var(--shadow-sm); border: 1px solid var(--border-light); }
+        .card-header { display: flex; justify-content: space-between; margin-bottom: 20px; border-bottom: 2px solid var(--border-light); padding-bottom: 12px; }
+        .card-header h2 { font-size: 1.35rem; display: flex; align-items: center; gap: 10px; }
+        .form-grid { display: flex; gap: 20px; flex-wrap: wrap; }
+        .input-group { flex: 1; min-width: 160px; }
+        .input-group label { display: block; font-size: 0.7rem; font-weight: 700; margin-bottom: 6px; color: var(--text-secondary); text-transform: uppercase; }
+        .input-group input { width: 100%; padding: 12px; background: var(--gray-100); border: 1px solid var(--gray-300); border-radius: var(--radius-element); color: var(--text-primary); }
+        .result-box { background: rgba(255,126,185,0.12); border-left: 6px solid var(--primary); border-radius: var(--radius-element); padding: 18px; text-align: center; font-weight: 600; margin-bottom: 24px; }
+        .items-container { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
+        .item-row { background: var(--gray-100); border-radius: var(--radius-element); padding: 16px; transition: var(--transition); border: 1px solid transparent; }
+        .item-row.paid, .item-row.completed { background: var(--success-light); border-color: var(--success); opacity: 0.85; }
+        [data-theme="dark"] .item-row.paid, [data-theme="dark"] .item-row.completed { background: #1e3a2f; }
+        .selection-area { display: flex; gap: 12px; align-items: flex-start; }
+        .delete-checkbox { width: 22px; height: 22px; margin-top: 8px; accent-color: var(--danger); display: none; }
+        .item-content { flex: 1; }
+        .main-row { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+        .item-name { font-weight: 600; background: transparent; border: none; padding: 6px 0; font-size: 1rem; color: var(--text-primary); flex: 2; min-width: 140px; }
+        .item-val { font-weight: 700; color: var(--primary-dark); background: transparent; border: none; width: 120px; text-align: right; }
+        .footer-row { display: flex; justify-content: space-between; border-top: 1px dashed var(--gray-300); padding-top: 10px; }
+        .status-btn { background: var(--gray-200); border: none; padding: 6px 18px; border-radius: 40px; font-size: 0.7rem; font-weight: 800; cursor: pointer; }
+        .status-btn.active { background: var(--success); color: white; }
+        .action-group { display: flex; gap: 12px; margin-top: 8px; }
+        .btn { flex: 1; padding: 12px; border-radius: 40px; font-weight: 700; border: none; cursor: pointer; transition: var(--transition); }
+        .btn-primary { background: var(--secondary); color: white; }
+        .btn-outline { background: transparent; border: 1px solid var(--gray-300); color: var(--text-primary); }
+        .btn-danger { background: var(--danger); color: white; }
+        .confirm-delete { width: 100%; margin-top: 16px; display: none; }
+        .total-info { text-align: right; margin-top: 20px; font-weight: 800; font-size: 1.1rem; color: var(--secondary); border-top: 1px solid var(--border-light); padding-top: 15px; }
+        .mood-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 12px; margin-top: 18px; }
+        .mood-item { aspect-ratio: 1; background: var(--gray-200); border-radius: 18px; overflow: hidden; cursor: pointer; transition: var(--transition); border: 2px solid transparent; }
+        .mood-item:hover { border-color: var(--primary); transform: scale(0.96); }
+        .mood-img { width: 100%; height: 100%; object-fit: cover; }
+        .data-actions { display: flex; gap: 12px; margin-top: 16px; }
+        .small-btn { background: var(--gray-200); border: none; padding: 8px 14px; border-radius: 30px; font-size: 0.7rem; font-weight: 600; cursor: pointer; }
+        hr { margin: 20px 0 10px; border-color: var(--border-light); }
+        .loading { text-align: center; padding: 20px; color: var(--primary); font-weight: bold; }
+        @media (max-width: 560px) { .countdown { font-size: 2.5rem; } .main-row { flex-direction: column; } .item-val { text-align: left; width: 100%; } }
+    </style>
+</head>
+<body>
+
+<!-- TELA DE LOGIN / CADASTRO -->
+<div class="login-screen" id="loginScreen">
+    <div class="tabs">
+        <button class="tab-btn active" data-tab="login">Entrar</button>
+        <button class="tab-btn" data-tab="register">Criar conta</button>
+    </div>
+    <div class="tab-pane active" id="loginPane">
+        <div class="input-group">
+            <label>E-mail</label>
+            <input type="email" id="loginEmail" placeholder="seu@email.com">
+        </div>
+        <div class="input-group">
+            <label>Senha</label>
+            <input type="password" id="loginPassword" placeholder="••••••">
+        </div>
+        <button class="login-btn" id="doLoginBtn">Entrar</button>
+        <div id="loginError" class="error-msg"></div>
+    </div>
+    <div class="tab-pane" id="registerPane">
+        <div class="input-group">
+            <label>E-mail</label>
+            <input type="email" id="regEmail" placeholder="seu@email.com">
+        </div>
+        <div class="input-group">
+            <label>Senha</label>
+            <input type="password" id="regPassword" placeholder="mínimo 6 caracteres">
+        </div>
+        <div class="input-group">
+            <label>Confirmar senha</label>
+            <input type="password" id="regConfirmPassword" placeholder="repetir senha">
+        </div>
+        <button class="register-btn" id="doRegisterBtn">Cadastrar</button>
+        <div id="registerError" class="error-msg"></div>
+        <div id="registerSuccess" class="success-msg"></div>
+    </div>
+</div>
+
+<!-- CONTEÚDO PRINCIPAL (APP) -->
+<div class="app-content" id="appContent">
+    <div class="container">
+        <div class="app-header">
+            <div class="logo">💍 Meu Casamento</div>
+            <div class="header-actions">
+                <button class="theme-toggle" id="themeToggleBtn">🌙 Modo escuro</button>
+                <button class="logout-btn" id="logoutBtn">🚪 Sair</button>
+            </div>
+        </div>
+
+        <div class="dashboard">
+            <small id="dateTopDisplay">✨ Planejamento do Grande Dia</small>
+            <div class="countdown" id="daysLabel">-- d</div>
+            <div class="progress-container"><div id="progressBar" class="progress-bar"></div></div>
+            <div class="dashboard-stats">
+                <span>💰 Poupança: <strong id="dashSaved">R$ 0</strong></span>
+                <span>🎯 Meta (c/ 10%): <strong id="dashTotal">R$ 0</strong></span>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><h2>🗓️ Configuração Financeira</h2></div>
+            <div class="form-grid">
+                <div class="input-group"><label>📅 Data do Casamento</label><input type="date" id="weddingDate"></div>
+                <div class="input-group"><label>💰 Já tenho (R$)</label><input type="number" id="savedValue" placeholder="0,00" step="100"></div>
+            </div>
+        </div>
+
+        <div class="result-box" id="resultBox">💡 Carregando dados da nuvem...</div>
+
+        <div class="card">
+            <div class="card-header"><h2>💰 Gestão de Gastos</h2></div>
+            <div id="expenseList" class="items-container"><div class="loading">⌛ Carregando gastos...</div></div>
+            <div class="action-group">
+                <button id="addExpenseBtn" class="btn btn-primary">+ Novo Gasto</button>
+                <button id="toggleExpModeBtn" class="btn btn-outline">🗑️ Excluir Itens</button>
+            </div>
+            <button id="confirmDelExpense" class="btn btn-danger confirm-delete">✅ Confirmar exclusão de gastos</button>
+            <div class="total-info">🧾 Total Estimado (+10% reserva): <span id="totalLabel">R$ 0,00</span></div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><h2>📋 Checklist da Cerimônia</h2></div>
+            <div id="checklistList" class="items-container"><div class="loading">⌛ Carregando tarefas...</div></div>
+            <div class="action-group">
+                <button id="addChecklistBtn" class="btn btn-primary">+ Nova Tarefa</button>
+                <button id="toggleCheckModeBtn" class="btn btn-outline">🗑️ Excluir Tarefas</button>
+            </div>
+            <button id="confirmDelChecklist" class="btn btn-danger confirm-delete">✅ Confirmar exclusão de tarefas</button>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><h2>🖼️ Moodboard de Inspiração</h2></div>
+            <input type="file" id="moodUpload" accept="image/*" style="margin-bottom: 10px">
+            <div id="moodGallery" class="mood-grid"><div class="loading">⌛ Carregando imagens...</div></div>
+        </div>
+
+        <div class="card">
+            <div class="card-header"><h2>⚙️ Dados & Backup</h2></div>
+            <div class="data-actions">
+                <button id="exportPdfBtn" class="small-btn">📄 Exportar PDF</button>
+            </div>
+            <hr>
+            <small style="color: var(--text-secondary);">✅ Dados salvos automaticamente no Firebase Firestore (nuvem).</small>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ==================== CONFIGURAÇÃO DO FIREBASE ====================
+    const firebaseConfig = {
+        apiKey: "AIzaSyAaPBd3NYtYZR7-uWUgn878y38806UmUo4",
+        authDomain: "meucasamento-8da2f.firebaseapp.com",
+        projectId: "meucasamento-8da2f",
+        storageBucket: "meucasamento-8da2f.firebasestorage.app",
+        messagingSenderId: "203615630968",
+        appId: "1:203615630968:web:3b343f0e83f23ffe5a9f8d"
+    };
+
+    // Inicializa Firebase
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+
+    let currentUser = null;
+    let userDocRef = null;
+
+    // ==================== AUTENTICAÇÃO ====================
+    function handleAuthStateChanged(user) {
+        if (user) {
+            currentUser = user;
+            userDocRef = db.collection("planejamentos").doc(user.uid);
+            showApp();
+            loadPlannerData();
+        } else {
+            currentUser = null;
+            showLoginScreen();
+        }
+    }
+
+    auth.onAuthStateChanged(handleAuthStateChanged);
+
+    function register(email, password, confirm) {
+        if (!email || !password) return { success: false, msg: 'Preencha e-mail e senha.' };
+        if (password !== confirm) return { success: false, msg: 'As senhas não coincidem.' };
+        if (password.length < 6) return { success: false, msg: 'A senha deve ter pelo menos 6 caracteres.' };
+        
+        return auth.createUserWithEmailAndPassword(email, password)
+            .then(() => ({ success: true, msg: 'Conta criada com sucesso!' }))
+            .catch((error) => {
+                let msg = error.message;
+                if (error.code === 'auth/email-already-in-use') msg = 'E-mail já cadastrado.';
+                return { success: false, msg };
+            });
+    }
+
+    function login(email, password) {
+        return auth.signInWithEmailAndPassword(email, password)
+            .then(() => ({ success: true }))
+            .catch((error) => {
+                let msg = 'E-mail ou senha inválidos.';
+                if (error.code === 'auth/user-not-found') msg = 'Usuário não encontrado.';
+                if (error.code === 'auth/wrong-password') msg = 'Senha incorreta.';
+                return { success: false, msg };
+            });
+    }
+
+    function logout() {
+        auth.signOut();
+    }
+
+    // ==================== GERENCIAMENTO DE DADOS NO FIRESTORE ====================
+    async function loadPlannerData() {
+        if (!currentUser) return;
+        try {
+            const docSnap = await userDocRef.get();
+            if (docSnap.exists) {
+                const data = docSnap.data();
+                state.expenses = data.expenses || [];
+                state.checklist = data.checklist || [];
+                state.moodImages = data.moodImages || [];
+                state.weddingDate = data.weddingDate || '';
+                state.savedAmount = data.savedAmount || 0;
+                nextExpenseId = data.nextExpenseId || 100;
+                nextCheckId = data.nextCheckId || 200;
+
+                const maxExpense = state.expenses.reduce((max, e) => Math.max(max, e.id), 0);
+                const maxCheck = state.checklist.reduce((max, c) => Math.max(max, c.id), 0);
+                nextExpenseId = Math.max(nextExpenseId, maxExpense + 1);
+                nextCheckId = Math.max(nextCheckId, maxCheck + 1);
+            } else {
+                initDefaultState();
+                await savePlannerData();
+            }
+            renderAll();
+            updateDashboardAndTotals();
+        } catch (error) {
+            console.error("Erro ao carregar:", error);
+            document.getElementById('resultBox').innerHTML = "❌ Erro ao conectar ao Firestore. Verifique sua internet e as regras de segurança.";
+            if(state.expenses.length === 0) initDefaultState();
+            renderAll();
+            updateDashboardAndTotals();
+        }
+    }
+
+    async function savePlannerData() {
+        if (!currentUser || !userDocRef) return;
+        try {
+            await userDocRef.set({
+                expenses: state.expenses,
+                checklist: state.checklist,
+                moodImages: state.moodImages,
+                weddingDate: state.weddingDate,
+                savedAmount: state.savedAmount,
+                nextExpenseId: nextExpenseId,
+                nextCheckId: nextCheckId,
+                email: currentUser.email,
+                ultimaAtualizacao: firebase.firestore.FieldValue.serverTimestamp()
+            });
+        } catch (error) {
+            console.error("Erro ao salvar:", error);
+        }
+    }
+
+    // ==================== ESTADO DO PLANEJADOR ====================
+    let state = {
+        expenses: [],
+        checklist: [],
+        moodImages: [],
+        weddingDate: '',
+        savedAmount: 0
+    };
+    let deleteExpenseMode = false, deleteChecklistMode = false;
+    let nextExpenseId = 100, nextCheckId = 200;
+
+    function initDefaultState() {
+        state.expenses = [
+            { id: nextExpenseId++, name: "Vestido de Noiva", value: 0, status: "pending" },
+            { id: nextExpenseId++, name: "Terno do Noivo", value: 0, status: "pending" },
+            { id: nextExpenseId++, name: "Alianças", value: 0, status: "pending" },
+            { id: nextExpenseId++, name: "Buffet", value: 0, status: "pending" },
+            { id: nextExpenseId++, name: "Fotógrafo", value: 0, status: "pending" },
+            { id: nextExpenseId++, name: "Música", value: 0, status: "pending" }
+        ];
+        state.checklist = [
+            { id: nextCheckId++, text: "Definir data do cartório", status: "todo" },
+            { id: nextCheckId++, text: "Contratar fotógrafo", status: "todo" },
+            { id: nextCheckId++, text: "Escolher local da festa", status: "todo" },
+            { id: nextCheckId++, text: "Comprar alianças", status: "todo" },
+            { id: nextCheckId++, text: "Escolher o vestido", status: "todo" }
+        ];
+        state.moodImages = [];
+        state.weddingDate = '';
+        state.savedAmount = 0;
+    }
+
+    // Funções auxiliares
+    function formatMoney(value) {
+        return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2 });
+    }
+
+    function escapeHtml(str) {
+        if(!str) return '';
+        return str.replace(/[&<>]/g, (m) => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[m] || m));
+    }
+
+    function calculateTotalExpenses() {
+        return state.expenses.reduce((sum, exp) => sum + (exp.value || 0), 0);
+    }
+
+    function updateDashboardAndTotals() {
+        const totalRaw = calculateTotalExpenses();
+        const totalWithBuffer = totalRaw * 1.10;
+        const saved = state.savedAmount;
+        document.getElementById('dashSaved').innerText = formatMoney(saved);
+        document.getElementById('dashTotal').innerText = formatMoney(totalWithBuffer);
+        document.getElementById('totalLabel').innerText = formatMoney(totalWithBuffer);
+        const percent = totalWithBuffer > 0 ? Math.min((saved / totalWithBuffer) * 100, 100) : 0;
+        document.getElementById('progressBar').style.width = `${percent}%`;
+
+        const daysLabel = document.getElementById('daysLabel');
+        const dateTopDisplay = document.getElementById('dateTopDisplay');
+        const resultBox = document.getElementById('resultBox');
+        if (state.weddingDate) {
+            const today = new Date(); today.setHours(0,0,0,0);
+            const eventDate = new Date(state.weddingDate);
+            const diffDays = Math.ceil((eventDate - today) / (1000*3600*24));
+            if (diffDays > 0) daysLabel.innerText = `${diffDays} dias`;
+            else if (diffDays === 0) daysLabel.innerText = "🎉 HOJE!";
+            else daysLabel.innerText = "💍 Realizado";
+            dateTopDisplay.innerText = `📅 ${eventDate.toLocaleDateString('pt-BR')}`;
+            if (diffDays > 0 && totalWithBuffer > saved) {
+                const meses = Math.max(1, Math.ceil(diffDays / 30.44));
+                const mensal = (totalWithBuffer - saved) / meses;
+                resultBox.innerHTML = `✨ Investimento mensal sugerido: <strong>${formatMoney(mensal)}</strong> (${meses} ${meses === 1 ? 'mês' : 'meses'})`;
+            } else if (totalWithBuffer <= saved) {
+                resultBox.innerHTML = "🎯 Parabéns! Meta financeira atingida! 💪";
+            } else {
+                resultBox.innerHTML = "💍 Data inspiradora! Últimos ajustes.";
+            }
+        } else {
+            daysLabel.innerText = "📅 Defina a data";
+            resultBox.innerHTML = "💡 Insira a data do casamento para planejar mensalmente.";
+        }
+    }
+
+    // Renderização (mantida igual às versões anteriores)
+    function renderExpenses() {
+        const container = document.getElementById('expenseList');
+        if (!container) return;
+        container.innerHTML = '';
+        state.expenses.forEach(exp => {
+            const row = document.createElement('div');
+            row.className = `item-row ${exp.status === 'paid' ? 'paid' : ''}`;
+            row.dataset.id = exp.id;
+            row.innerHTML = `
+                <div class="selection-area">
+                    <input type="checkbox" class="delete-checkbox del-expense" data-id="${exp.id}" ${!deleteExpenseMode ? 'style="display:none"' : ''}>
+                    <div class="item-content">
+                        <div class="main-row">
+                            <input type="text" class="item-name" value="${escapeHtml(exp.name)}" data-field="name" data-id="${exp.id}">
+                            <input type="number" class="item-val" value="${exp.value}" data-field="value" data-id="${exp.id}" step="100">
+                        </div>
+                        <div class="footer-row">
+                            <button class="status-btn ${exp.status === 'paid' ? 'active' : ''}" data-id="${exp.id}" data-type="expense">${exp.status === 'paid' ? 'PAGO' : 'PENDENTE'}</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            container.appendChild(row);
+        });
+        attachExpenseEvents();
+    }
+
+    function renderChecklist() {
+        const container = document.getElementById('checklistList');
+        if (!container) return;
+        container.innerHTML = '';
+        state.checklist.forEach(item => {
+            const row = document.createElement('div');
+            row.className = `item-row ${item.status === 'done' ? 'completed' : ''}`;
+            row.dataset.id = item.id;
+            row.innerHTML = `
+                <div class="selection-area">
+                    <input type="checkbox" class="delete-checkbox del-checklist" data-id="${item.id}" ${!deleteChecklistMode ? 'style="display:none"' : ''}>
+                    <div class="item-content">
+                        <div class="main-row">
+                            <input type="text" class="item-name" value="${escapeHtml(item.text)}" data-field="text" data-id="${item.id}">
+                        </div>
+                        <div class="footer-row">
+                            <button class="status-btn ${item.status === 'done' ? 'active' : ''}" data-id="${item.id}" data-type="checklist">${item.status === 'done' ? 'CONCLUÍDO' : 'FAZER'}</button>
+                        </div>
+                    </div>
+                </div>
+            `;
+            container.appendChild(row);
+        });
+        attachChecklistEvents();
+    }
+
+    function renderMoodboard() {
+        const gallery = document.getElementById('moodGallery');
+        if (!gallery) return;
+        gallery.innerHTML = '';
+        state.moodImages.forEach((src, idx) => {
+            const div = document.createElement('div');
+            div.className = 'mood-item';
+            div.innerHTML = `<img src="${src}" class="mood-img" data-index="${idx}">`;
+            gallery.appendChild(div);
+        });
+        document.querySelectorAll('.mood-img').forEach(img => {
+            img.addEventListener('click', (e) => {
+                const idx = parseInt(e.currentTarget.dataset.index, 10);
+                if (!isNaN(idx)) {
+                    state.moodImages.splice(idx, 1);
+                    renderMoodboard();
+                    savePlannerData();
+                }
+            });
+        });
+    }
+
+    function attachExpenseEvents() {
+        document.querySelectorAll('.item-row .item-name, .item-row .item-val').forEach(el => {
+            el.removeEventListener('change', handleExpenseEdit);
+            el.addEventListener('change', handleExpenseEdit);
+        });
+        document.querySelectorAll('.status-btn[data-type="expense"]').forEach(btn => {
+            btn.removeEventListener('click', handleStatusToggle);
+            btn.addEventListener('click', handleStatusToggle);
+        });
+    }
+
+    function attachChecklistEvents() {
+        document.querySelectorAll('.item-row .item-name').forEach(el => {
+            el.removeEventListener('change', handleChecklistEdit);
+            el.addEventListener('change', handleChecklistEdit);
+        });
+        document.querySelectorAll('.status-btn[data-type="checklist"]').forEach(btn => {
+            btn.removeEventListener('click', handleStatusToggle);
+            btn.addEventListener('click', handleStatusToggle);
+        });
+    }
+
+    function handleExpenseEdit(e) {
+        const row = e.target.closest('.item-row');
+        if (!row) return;
+        const id = parseInt(row.dataset.id, 10);
+        const field = e.target.dataset.field;
+        const expense = state.expenses.find(exp => exp.id === id);
+        if (expense) {
+            if (field === 'name') expense.name = e.target.value;
+            if (field === 'value') expense.value = parseFloat(e.target.value) || 0;
+            savePlannerData();
+            updateDashboardAndTotals();
+        }
+    }
+
+    function handleChecklistEdit(e) {
+        const row = e.target.closest('.item-row');
+        if (!row) return;
+        const id = parseInt(row.dataset.id, 10);
+        const task = state.checklist.find(t => t.id === id);
+        if (task) {
+            task.text = e.target.value;
+            savePlannerData();
+            updateDashboardAndTotals();
+            renderChecklist();
+        }
+    }
+
+    function handleStatusToggle(e) {
+        const btn = e.currentTarget;
+        const row = btn.closest('.item-row');
+        if (!row) return;
+        const id = parseInt(row.dataset.id, 10);
+        const type = btn.dataset.type;
+        if (type === 'expense') {
+            const exp = state.expenses.find(e => e.id === id);
+            if (exp) {
+                exp.status = exp.status === 'pending' ? 'paid' : 'pending';
+                renderExpenses();
+            }
+        } else if (type === 'checklist') {
+            const task = state.checklist.find(c => c.id === id);
+            if (task) {
+                task.status = task.status === 'todo' ? 'done' : 'todo';
+                renderChecklist();
+            }
+        }
+        savePlannerData();
+        updateDashboardAndTotals();
+    }
+
+    // CRUD
+    function addExpense() {
+        state.expenses.push({ id: nextExpenseId++, name: "Novo Gasto", value: 0, status: "pending" });
+        renderExpenses();
+        savePlannerData();
+        updateDashboardAndTotals();
+    }
+
+    function addChecklistItem() {
+        state.checklist.push({ id: nextCheckId++, text: "Nova Tarefa", status: "todo" });
+        renderChecklist();
+        savePlannerData();
+        updateDashboardAndTotals();
+    }
+
+    function toggleExpenseMode() {
+        deleteExpenseMode = !deleteExpenseMode;
+        const checkboxes = document.querySelectorAll('.del-expense');
+        checkboxes.forEach(cb => cb.style.display = deleteExpenseMode ? 'block' : 'none');
+        document.getElementById('confirmDelExpense').style.display = deleteExpenseMode ? 'block' : 'none';
+        document.getElementById('toggleExpModeBtn').innerText = deleteExpenseMode ? '❌ Cancelar' : '🗑️ Excluir Itens';
+    }
+
+    function toggleChecklistMode() {
+        deleteChecklistMode = !deleteChecklistMode;
+        const checkboxes = document.querySelectorAll('.del-checklist');
+        checkboxes.forEach(cb => cb.style.display = deleteChecklistMode ? 'block' : 'none');
+        document.getElementById('confirmDelChecklist').style.display = deleteChecklistMode ? 'block' : 'none';
+        document.getElementById('toggleCheckModeBtn').innerText = deleteChecklistMode ? '❌ Cancelar' : '🗑️ Excluir Tarefas';
+    }
+
+    function deleteExpenses() {
+        const checked = document.querySelectorAll('.del-expense:checked');
+        const ids = Array.from(checked).map(cb => parseInt(cb.dataset.id, 10));
+        state.expenses = state.expenses.filter(exp => !ids.includes(exp.id));
+        if (deleteExpenseMode) toggleExpenseMode();
+        renderExpenses();
+        savePlannerData();
+        updateDashboardAndTotals();
+    }
+
+    function deleteChecklist() {
+        const checked = document.querySelectorAll('.del-checklist:checked');
+        const ids = Array.from(checked).map(cb => parseInt(cb.dataset.id, 10));
+        state.checklist = state.checklist.filter(item => !ids.includes(item.id));
+        if (deleteChecklistMode) toggleChecklistMode();
+        renderChecklist();
+        savePlannerData();
+        updateDashboardAndTotals();
+    }
+
+    function addMoodImage(file) {
+        if (file && file.type.startsWith('image/')) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                state.moodImages.push(e.target.result);
+                renderMoodboard();
+                savePlannerData();
+            };
+            reader.readAsDataURL(file);
+        }
+    }
+
+    // Exportar PDF
+    async function exportToPDF() {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        doc.setFontSize(20);
+        doc.text("Meu Casamento - Planejamento", 14, 22);
+        doc.setFontSize(9);
+        doc.text(`Gerado em: ${new Date().toLocaleString('pt-BR')}`, 14, 30);
+        doc.setFontSize(12);
+        doc.text(`Valor poupado: ${formatMoney(state.savedAmount)}`, 14, 42);
+        const totalRaw = calculateTotalExpenses();
+        const totalWithBuffer = totalRaw * 1.10;
+        doc.text(`Meta total (c/ 10%): ${formatMoney(totalWithBuffer)}`, 14, 50);
+        if (state.weddingDate) {
+            doc.text(`Data do casamento: ${new Date(state.weddingDate).toLocaleDateString('pt-BR')}`, 14, 58);
+        }
+        const expenseBody = state.expenses.map(exp => [exp.name, formatMoney(exp.value), exp.status === 'paid' ? '✓ Pago' : '○ Pendente']);
+        doc.autoTable({ startY: 68, head: [['Gastos', 'Valor', 'Status']], body: expenseBody, theme: 'striped', headStyles: { fillColor: [108, 92, 231], textColor: 255 }, margin: { left: 14, right: 14 } });
+        let finalY = doc.lastAutoTable.finalY + 8;
+        const checklistBody = state.checklist.map(task => [task.text, task.status === 'done' ? '✓ Concluído' : '○ Pendente']);
+        doc.autoTable({ startY: finalY, head: [['Tarefa', 'Status']], body: checklistBody, theme: 'striped', headStyles: { fillColor: [108, 92, 231], textColor: 255 }, margin: { left: 14, right: 14 } });
+        doc.save("meu_casamento_planejamento.pdf");
+    }
+
+    function renderAll() {
+        renderExpenses();
+        renderChecklist();
+        renderMoodboard();
+        document.getElementById('weddingDate').value = state.weddingDate;
+        document.getElementById('savedValue').value = state.savedAmount;
+    }
+
+    // ==================== INICIALIZAÇÃO DOS EVENTOS DA TELA ====================
+    function showApp() {
+        document.getElementById('loginScreen').style.display = 'none';
+        document.getElementById('appContent').style.display = 'block';
+    }
+
+    function showLoginScreen() {
+        document.getElementById('loginScreen').style.display = 'block';
+        document.getElementById('appContent').style.display = 'none';
+        document.getElementById('loginEmail').value = '';
+        document.getElementById('loginPassword').value = '';
+        document.getElementById('regEmail').value = '';
+        document.getElementById('regPassword').value = '';
+        document.getElementById('regConfirmPassword').value = '';
+        document.getElementById('loginError').innerText = '';
+        document.getElementById('registerError').innerText = '';
+        document.getElementById('registerSuccess').innerText = '';
+    }
+
+    // Eventos de login/registro
+    document.getElementById('doLoginBtn').addEventListener('click', async () => {
+        const email = document.getElementById('loginEmail').value;
+        const pwd = document.getElementById('loginPassword').value;
+        const result = await login(email, pwd);
+        if (result.success) {
+            // O onAuthStateChanged cuida do redirecionamento
+        } else {
+            document.getElementById('loginError').innerText = result.msg;
+        }
+    });
+
+    document.getElementById('doRegisterBtn').addEventListener('click', async () => {
+        const email = document.getElementById('regEmail').value;
+        const pwd = document.getElementById('regPassword').value;
+        const confirm = document.getElementById('regConfirmPassword').value;
+        const result = await register(email, pwd, confirm);
+        if (result.success) {
+            document.getElementById('registerSuccess').innerText = result.msg;
+            document.getElementById('registerError').innerText = '';
+            setTimeout(() => {
+                document.querySelector('.tab-btn[data-tab="login"]').click();
+            }, 1500);
+        } else {
+            document.getElementById('registerError').innerText = result.msg;
+            document.getElementById('registerSuccess').innerText = '';
+        }
+    });
+
+    // Abas
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const tab = btn.dataset.tab;
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            document.querySelectorAll('.tab-pane').forEach(pane => pane.classList.remove('active'));
+            if (tab === 'login') document.getElementById('loginPane').classList.add('active');
+            else document.getElementById('registerPane').classList.add('active');
+        });
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', logout);
+
+    // Eventos do planner (serão vinculados após o app ser exibido)
+    function bindPlannerEvents() {
+        document.getElementById('addExpenseBtn').addEventListener('click', addExpense);
+        document.getElementById('addChecklistBtn').addEventListener('click', addChecklistItem);
+        document.getElementById('toggleExpModeBtn').addEventListener('click', toggleExpenseMode);
+        document.getElementById('toggleCheckModeBtn').addEventListener('click', toggleChecklistMode);
+        document.getElementById('confirmDelExpense').addEventListener('click', deleteExpenses);
+        document.getElementById('confirmDelChecklist').addEventListener('click', deleteChecklist);
+        document.getElementById('moodUpload').addEventListener('change', e => {
+            if (e.target.files[0]) addMoodImage(e.target.files[0]);
+            e.target.value = '';
+        });
+        document.getElementById('weddingDate').addEventListener('change', e => {
+            state.weddingDate = e.target.value;
+            savePlannerData();
+            updateDashboardAndTotals();
+        });
+        document.getElementById('savedValue').addEventListener('input', e => {
+            state.savedAmount = parseFloat(e.target.value) || 0;
+            savePlannerData();
+            updateDashboardAndTotals();
+        });
+        document.getElementById('exportPdfBtn').addEventListener('click', exportToPDF);
+    }
+
+    // Inicialização tardia (depois que o DOM está pronto)
+    window.addEventListener('DOMContentLoaded', () => {
+        bindPlannerEvents();
+        // Tema escuro
+        const themeToggle = document.getElementById('themeToggleBtn');
+        const htmlAttr = document.documentElement;
+        const savedTheme = localStorage.getItem('weddingTheme');
+        if (savedTheme === 'dark') {
+            htmlAttr.setAttribute('data-theme', 'dark');
+            themeToggle.innerHTML = '☀️ Modo claro';
+        }
+        themeToggle.addEventListener('click', () => {
+            if (htmlAttr.getAttribute('data-theme') === 'dark') {
+                htmlAttr.removeAttribute('data-theme');
+                localStorage.setItem('weddingTheme', 'light');
+                themeToggle.innerHTML = '🌙 Modo escuro';
+            } else {
+                htmlAttr.setAttribute('data-theme', 'dark');
+                localStorage.setItem('weddingTheme', 'dark');
+                themeToggle.innerHTML = '☀️ Modo claro';
+            }
+        });
+    });
+</script>
+</body>
+</html>
